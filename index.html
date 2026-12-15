@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel da Ale</title>
+<meta name="claude:search" content="Painel de estudos pessoal com tema de gatinhos e visual minimalista em tons de roxo e lilás, no estilo de um planner de faculdade. Tem cronograma com tarefas e provas por dia, calendário mensal, notas, controle de faltas, grade de aulas, cadernos de anotações e biblioteca de materiais, além de contagem regressiva para o início do período e relógio.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={theme:{extend:{colors:{forest:'#341539',lilac:'#927596',mint:'#EEE4F0',cream:'#FBFBF9',ink:'#341539'},fontFamily:{serif:['"Playfair Display"','Georgia','serif'],sans:['Inter','system-ui','sans-serif']}}}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<style>
+:root{box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+.rte{font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:1.7;color:#341539}
+.rte:empty:before{content:attr(data-ph);color:rgba(52,21,57,.4)}
+body{margin:0;background:#FBFBF9;color:#341539;font-family:Inter,system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect}=React;
+const NAME='Alessandra',START=new Date(2027,1,1);
+const TABS=['Cronograma','Calendário','Notas','Faltas','Aulas','Cadernos','Biblioteca'];
+const IC={
+Cronograma:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>',
+Calendário:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+Notas:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
+Faltas:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+Aulas:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+Cadernos:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 7h6M9 11h6"/>',
+Biblioteca:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5V22h16"/>'};
+const Ic=({n})=><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:IC[n]}}/>;
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromYmd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const rel=d=>{const n=Math.round((fromYmd(d)-new Date(new Date().setHours(0,0,0,0)))/864e5);return n===0?'hoje':n>0?`em ${n} d`:`há ${-n} d`};
+function useLS(k,init){
+  const[v,setV]=useState(()=>{try{const r=localStorage.getItem(k);return r?JSON.parse(r):init}catch(e){return init}});
+  useEffect(()=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},[k,v]);
+  return[v,setV];
+}
+function useList(k){
+  const[l,s]=useLS(k,[]);
+  return[l,x=>s(a=>[...a,{id:uid(),...x}]),(id,p)=>s(a=>a.map(i=>i.id===id?{...i,...p}:i)),id=>s(a=>a.filter(i=>i.id!==id))];
+}
+const useNow=()=>{const[n,s]=useState(new Date());useEffect(()=>{const i=setInterval(()=>s(new Date()),1000);return()=>clearInterval(i)},[]);return n};
+const SUBJ0=[['Clínica Cirúrgica Veterinária','Cirúrgica'],['Obstetrícia Veterinária','Obstetrícia'],['Clínica Médica dos Caninos e Felinos','Clínica Caninos/Felinos'],['Atividades Práticas Interdisciplinares de Extensão IV','Extensão IV'],['Trabalho de Conclusão de Curso I','TCC I']].map(([n,a])=>({n,a,h:80,m:0}));
+const inp='border border-forest/20 bg-white rounded-xl px-3 py-2 text-sm outline-none focus:border-forest text-ink';
+const btn='bg-lilac text-forest rounded-xl px-4 py-2 text-sm font-semibold hover:opacity-90';
+const nav='w-9 h-9 rounded-xl border border-forest/20 bg-white text-ink hover:bg-mint';
+const card='bg-white rounded-3xl border border-forest/10 shadow-sm p-5 md:p-6';
+const Pill=({on,...p})=><button {...p} className={`px-5 py-2 rounded-full border text-sm font-medium transition ${on?'bg-lilac text-forest border-lilac':'bg-white text-forest border-forest/20 hover:bg-mint'}`}/>;
+const Chk=({on,...p})=><button {...p} className={`w-6 h-6 rounded-full border-2 shrink-0 grid place-items-center text-xs ${on?'bg-lilac border-lilac text-forest':'border-forest/40'}`}>{on?'✓':''}</button>;
+const Bar=({p,c='bg-lilac'})=><div className="h-2 bg-mint rounded-full overflow-hidden"><div className={`h-full ${c} rounded-full transition-all`} style={{width:`${Math.min(100,p)}%`}}/></div>;
+const Sel=({v,set,opts})=><select className={inp+' max-w-full sm:max-w-[280px]'} value={v} onChange={e=>set(e.target.value)}>{opts.map(o=><option key={o}>{o}</option>)}</select>;
+const Del=({f})=><button onClick={f} className="text-ink/40 hover:text-rose-600" aria-label="Excluir">✕</button>;
+
+const Pick=({img,className,children})=><label className={className}>{children}<input type="file" accept="image/*" className="hidden" onChange={img.onFile}/></label>;
+function useImg(k,max,png){
+  const[v,setV]=useLS(k,''),[err,setErr]=useState('');
+  const onFile=e=>{
+    const f=e.target.files&&e.target.files[0];e.target.value='';
+    if(!f||!/^image\//.test(f.type))return;
+    const r=new FileReader();
+    r.onload=()=>{const im=new Image();
+      im.onload=()=>{
+        const w=im.width||800,h=im.height||800,s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');
+        c.width=Math.round(w*s);c.height=Math.round(h*s);
+        const x=c.getContext('2d');
+        if(!png){x.fillStyle='#EEE4F0';x.fillRect(0,0,c.width,c.height)}
+        x.drawImage(im,0,0,c.width,c.height);
+        const d=c.toDataURL(png?'image/png':'image/jpeg',.85);
+        try{localStorage.setItem(k,JSON.stringify(d));setErr('');setV(d)}catch(z){setErr('Imagem grande demais para salvar. Tente uma menor.')}
+      };
+      im.onerror=()=>setErr('Não foi possível abrir essa imagem.');
+      im.src=r.result};
+    r.readAsDataURL(f)};
+  return{v,err,onFile,clear:()=>{setV('');setErr('')}};
+}
+
+const Row=({t,upd,del,showDate})=>(
+<div className="flex items-center gap-3 py-3 border-b border-forest/10 last:border-0">
+  <Chk on={t.d} onClick={()=>upd(t.id,{d:!t.d})}/>
+  <div className="flex-1 min-w-0">
+    <p className={`truncate ${t.d?'line-through text-ink/40':'text-ink'}`}>{t.t}</p>
+    <p className="text-xs text-ink/50">{t.s}{showDate?` · ${fromYmd(t.date).toLocaleDateString('pt-BR')} (${rel(t.date)})`:''}</p>
+  </div>
+  <span className={`text-xs px-2 py-1 rounded-full ${t.k==='Prova'?'bg-rose-100 text-rose-700':'bg-mint text-forest'}`}>{t.k}</span>
+  <Del f={()=>del(t.id)}/>
+</div>);
+
+function Cron({L,subs,setSubs,sel,setSel}){
+  const[tasks,add,upd,del]=L;
+  const[f,setF]=useState('Dia'),[sub,setSub]=useState('Todas');
+  const[ti,setTi]=useState(''),[k,setK]=useState('Tarefa'),[s,setS]=useState('');
+  const[nn,setNn]=useState(''),[hh,setHh]=useState('60');
+  const names=subs.map(x=>x.n);
+  const cs=s||(sub!=='Todas'?sub:names[0]);
+  const vis=tasks.filter(t=>sub==='Todas'||t.s===sub);
+  const dn=vis.filter(t=>t.d).length,pct=vis.length?Math.round(dn/vis.length*100):0;
+  const sd=fromYmd(sel),shift=n=>setSel(ymd(addD(sd,n)));
+  const strip=Array.from({length:15},(_,i)=>addD(sd,i-3));
+  const day=vis.filter(t=>t.date===sel);
+  const pr=vis.filter(t=>t.k==='Prova').sort((a,b)=>a.date.localeCompare(b.date));
+  const addT=()=>{if(!ti.trim()||!cs)return;add({date:sel,t:ti.trim(),s:cs,k,d:false});setTi('')};
+  const addS=()=>{const h=parseInt(hh);if(!nn.trim()||!h)return;setSubs(a=>[...a,{n:nn.trim(),h,m:0}]);setNn('')};
+  return(
+  <div>
+    <div className="flex items-center gap-4 mb-5"><div className="flex-1"><Bar p={pct}/></div><span className="text-sm font-semibold text-forest">{pct}% · {dn}/{vis.length} tarefas</span></div>
+    <div className="flex flex-wrap gap-2 mb-5">
+      <select className="px-4 py-2 rounded-full border border-forest/20 bg-white text-sm font-medium text-forest max-w-full sm:max-w-[340px] truncate" value={sub} onChange={e=>setSub(e.target.value)}>
+        <option value="Todas">Todas as matérias</option>{names.map(n=><option key={n}>{n}</option>)}
+      </select>
+      {['Dia','Provas','Domínio'].map(p=><Pill key={p} on={f===p} onClick={()=>setF(p)}>{p}</Pill>)}
+    </div>
+    {f==='Dia'&&<div className={card}>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h3 className="font-serif text-2xl text-ink">{sd.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}{sel===ymd(new Date())&&<span className="ml-2 align-middle text-xs bg-mint text-forest px-2 py-1 rounded-full font-sans">hoje</span>}</h3>
+          <p className="text-sm text-ink/60">{day.length?`${day.length} tarefa(s)`:'Sem tarefas'}</p>
+        </div>
+        <div className="flex gap-2"><button className={nav} onClick={()=>shift(-1)}>‹</button><button className={nav+' !w-auto px-4 text-sm'} onClick={()=>setSel(ymd(new Date()))}>Hoje</button><button className={nav} onClick={()=>shift(1)}>›</button></div>
+      </div>
+      <div className="flex gap-2 overflow-x-auto py-4">{strip.map(d=>{const k2=ymd(d),has=tasks.some(t=>t.date===k2);return(
+        <button key={k2} onClick={()=>setSel(k2)} className={`min-w-[56px] rounded-2xl border px-2 py-2 text-center ${k2===sel?'bg-lilac text-forest border-lilac':'bg-white border-forest/15 text-ink hover:bg-mint'}`}>
+          <div className="text-[10px] tracking-wider">{d.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','').toUpperCase()}</div>
+          <div className="text-lg font-medium">{pad(d.getDate())}</div>
+          <div className={`mx-auto w-1.5 h-1.5 rounded-full ${has?(k2===sel?'bg-forest':'bg-lilac'):'bg-transparent'}`}/>
+        </button>)})}</div>
+      <div className="flex flex-wrap gap-2 mb-3">
+        <input className={inp+' flex-1 min-w-[180px]'} placeholder="Nova tarefa ou prova…" value={ti} onChange={e=>setTi(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addT()}/>
+        <Sel v={cs} set={setS} opts={names}/><Sel v={k} set={setK} opts={['Tarefa','Prova']}/>
+        <button className={btn} onClick={addT}>Adicionar</button>
+      </div>
+      {day.length?day.map(t=><Row key={t.id} t={t} upd={upd} del={del}/>):<p className="text-sm text-ink/40 py-4">Nenhuma tarefa neste dia.</p>}
+    </div>}
+    {f==='Provas'&&<div className={card}>
+      <h3 className="font-serif text-2xl text-ink mb-2">Provas</h3>
+      {pr.length?pr.map(t=><Row key={t.id} t={t} upd={upd} del={del} showDate/>):<p className="text-sm text-ink/40 py-4">Nenhuma prova cadastrada. Na aba Dia, escolha o tipo “Prova” ao adicionar.</p>}
+    </div>}
+    {f==='Domínio'&&<div className="space-y-4">
+      <div className="grid md:grid-cols-2 gap-4">{subs.filter(x=>sub==='Todas'||x.n===sub).map(x=>{const ts=tasks.filter(t=>t.s===x.n),d=ts.filter(t=>t.d).length;return(
+        <div key={x.n} className={card}>
+          <div className="flex justify-between items-start gap-3"><b className="leading-snug">{x.n}</b><span className="text-xs text-ink/50 shrink-0 pt-1">{ts.length?`${d}/${ts.length} tarefas`:'sem tarefas'}</span></div>
+          <p className="text-sm text-ink/60 mt-2">Meu domínio: {x.m||0}%</p>
+          <input type="range" min="0" max="100" value={x.m||0} className="w-full accent-lilac" onChange={e=>setSubs(a=>a.map(y=>y.n===x.n?{...y,m:+e.target.value}:y))}/>
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-2"><label className="text-xs text-ink/60">Carga horária (h) <input type="number" min="1" className={inp+' w-20 ml-1 !py-1'} value={x.h} onChange={e=>setSubs(a=>a.map(y=>y.n===x.n?{...y,h:Math.max(1,parseInt(e.target.value)||1)}:y))}/></label><button className="text-xs text-ink/40 hover:text-rose-600" onClick={()=>setSubs(a=>a.filter(y=>y.n!==x.n))}>Remover matéria</button></div>
+        </div>)})}</div>
+      <div className={card+' flex flex-wrap gap-2'}>
+        <input className={inp+' flex-1 min-w-[160px]'} placeholder="Nova matéria" value={nn} onChange={e=>setNn(e.target.value)}/>
+        <input className={inp+' w-28'} type="number" placeholder="Carga (h)" value={hh} onChange={e=>setHh(e.target.value)}/>
+        <button className={btn} onClick={addS}>Adicionar matéria</button>
+      </div>
+    </div>}
+  </div>);
+}
+
+function Cal({tasks,sel,setSel,go}){
+  const[m,setM]=useState(()=>{const d=fromYmd(sel);return new Date(d.getFullYear(),d.getMonth(),1)});
+  const cells=[...Array(m.getDay()).fill(null),...Array.from({length:new Date(m.getFullYear(),m.getMonth()+1,0).getDate()},(_,i)=>new Date(m.getFullYear(),m.getMonth(),i+1))];
+  const td=ymd(new Date());
+  return(
+  <div className={card}>
+    <div className="flex items-center justify-between mb-4">
+      <h3 className="font-serif text-2xl text-ink capitalize">{m.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3>
+      <div className="flex gap-2"><button className={nav} onClick={()=>setM(new Date(m.getFullYear(),m.getMonth()-1,1))}>‹</button><button className={nav} onClick={()=>setM(new Date(m.getFullYear(),m.getMonth()+1,1))}>›</button></div>
+    </div>
+    <div className="grid grid-cols-7 gap-1 text-center text-xs text-ink/50 mb-1">{['DOM','SEG','TER','QUA','QUI','SEX','SÁB'].map(d=><div key={d}>{d}</div>)}</div>
+    <div className="grid grid-cols-7 gap-1">{cells.map((d,i)=>{if(!d)return <div key={i}/>;const k=ymd(d),ts=tasks.filter(t=>t.date===k);return(
+      <button key={i} onClick={()=>{setSel(k);go('Cronograma')}} className={`aspect-square rounded-xl text-sm flex flex-col items-center justify-center hover:bg-mint ${k===td?'bg-mint font-semibold text-forest':'text-ink'}`}>
+        {d.getDate()}<span className={`w-1.5 h-1.5 mt-0.5 rounded-full ${ts.length?(ts.some(t=>t.k==='Prova')?'bg-rose-400':'bg-lilac'):'bg-transparent'}`}/>
+      </button>)})}</div>
+    <p className="text-xs text-ink/50 mt-4">Clique em um dia para abri-lo no cronograma. Ponto rosa indica prova.</p>
+  </div>);
+}
+
+function Notas({subs}){
+  const[L,add,,del]=useList('ale:notas');
+  const names=subs.map(s=>s.n);
+  const[s,setS]=useState(''),[l,setL]=useState(''),[v,setV]=useState('');
+  const sub=s||names[0];
+  const go=()=>{const n=parseFloat(String(v).replace(',','.'));if(!l.trim()||isNaN(n)||!sub)return;add({s:sub,l:l.trim(),v:Math.min(10,Math.max(0,n))});setL('');setV('')};
+  return(
+  <div className="space-y-5">
+    <div className={card+' flex flex-wrap gap-2'}>
+      <Sel v={sub||''} set={setS} opts={names}/>
+      <input className={inp+' flex-1 min-w-[140px]'} placeholder="Avaliação (ex.: AV1)" value={l} onChange={e=>setL(e.target.value)}/>
+      <input className={inp+' w-24'} placeholder="Nota" value={v} onChange={e=>setV(e.target.value)} onKeyDown={e=>e.key==='Enter'&&go()}/>
+      <button className={btn} onClick={go}>Adicionar nota</button>
+    </div>
+    <div className="grid md:grid-cols-2 gap-4">{subs.map(x=>{const g=L.filter(n=>n.s===x.n),avg=g.length?g.reduce((a,n)=>a+n.v,0)/g.length:null;return(
+      <div key={x.n} className={card}>
+        <div className="flex justify-between items-start gap-3 mb-2"><b className="leading-snug">{x.n}</b>{avg!==null&&<span className={`text-sm px-3 py-1 rounded-full ${avg>=7?'bg-mint text-forest':'bg-amber-100 text-amber-800'}`}>média {avg.toFixed(1)}</span>}</div>
+        {g.length?g.map(n=><div key={n.id} className="flex justify-between text-sm py-1"><span>{n.l}</span><span>{n.v.toFixed(1)} <button onClick={()=>del(n.id)} className="ml-2 text-ink/40 hover:text-rose-600">✕</button></span></div>):<p className="text-sm text-ink/40">Sem notas ainda.</p>}
+      </div>)})}</div>
+  </div>);
+}
+
+function Faltas({subs}){
+  const[ab,setAb]=useLS('ale:abs',{});
+  const ch=(n,d)=>setAb(a=>({...a,[n]:Math.max(0,(a[n]||0)+d)}));
+  return(
+  <div className="grid md:grid-cols-2 gap-4">{subs.map(s=>{const lim=Math.floor(s.h*.25),n=ab[s.n]||0,p=lim?n/lim*100:0;return(
+    <div key={s.n} className={card}>
+      <div className="flex flex-col gap-1"><b className="leading-snug">{s.n}</b><span className="text-sm text-ink/60">{n} de {lim} h permitidas</span></div>
+      <div className="my-3"><Bar p={p} c={p>=100?'bg-rose-500':p>=70?'bg-amber-400':'bg-lilac'}/></div>
+      <div className="flex items-center gap-3">
+        <button className={nav} onClick={()=>ch(s.n,-1)}>−</button><span className="font-serif text-xl w-8 text-center">{n}</span><button className={nav} onClick={()=>ch(s.n,1)}>+</button>
+        <span className="text-xs text-ink/50 ml-2">limite de 25% de {s.h} h</span>
+      </div>
+    </div>)})}</div>);
+}
+
+function Aulas({subs}){
+  const[L,add,,del]=useList('ale:aulas');
+  const names=subs.map(s=>s.n);
+  const D=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+  const[f,setF]=useState({d:'Segunda',tm:'08:00',s:'',r:''});
+  const set=(k,v)=>setF(x=>({...x,[k]:v}));
+  const today=(new Date().getDay()+6)%7;
+  return(
+  <div className="space-y-5">
+    <div className={card+' flex flex-wrap gap-2'}>
+      <Sel v={f.d} set={v=>set('d',v)} opts={D}/>
+      <input type="time" className={inp} value={f.tm} onChange={e=>set('tm',e.target.value)}/>
+      <Sel v={f.s||names[0]||''} set={v=>set('s',v)} opts={names}/>
+      <input className={inp+' flex-1 min-w-[120px]'} placeholder="Sala ou local" value={f.r} onChange={e=>set('r',e.target.value)}/>
+      <button className={btn} onClick={()=>names.length&&add({...f,d:D.indexOf(f.d),s:f.s||names[0]})}>Adicionar aula</button>
+    </div>
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">{D.map((d,i)=>(
+      <div key={d} className={`${card} ${i===today?'ring-2 ring-forest/40':''}`}>
+        <h4 className="font-serif text-lg mb-2">{d}</h4>
+        {L.filter(a=>a.d===i).sort((a,b)=>a.tm.localeCompare(b.tm)).map(a=>(
+          <div key={a.id} className="flex justify-between items-start gap-2 bg-mint rounded-xl px-3 py-2 mb-2 text-sm">
+            <span className="min-w-0 break-words"><b>{a.tm}</b> · {a.s}{a.r&&<span className="block text-xs text-ink/60">{a.r}</span>}</span><Del f={()=>del(a.id)}/>
+          </div>))}
+        {!L.some(a=>a.d===i)&&<p className="text-sm text-ink/40">Sem aulas.</p>}
+      </div>))}</div>
+  </div>);
+}
+
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+const clean=h=>{const t=document.createElement('template');t.innerHTML=h||'';t.content.querySelectorAll('script,style,iframe,object,embed,link,meta').forEach(n=>n.remove());t.content.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{if(/^on/i.test(a.name)||/javascript:/i.test(a.value))n.removeAttribute(a.name)}));return t.innerHTML};
+const FONTS=[['Inter (Sans-serif)','Inter, system-ui, sans-serif'],['Lora (Serif)','Lora, Georgia, serif'],['Monospace','ui-monospace, Menlo, Consolas, monospace'],['Georgia','Georgia, serif'],['Arial','Arial, Helvetica, sans-serif']];
+const SIZES=[['Pequeno · 12px',12],['Normal · 16px',16],['Médio · 20px',20],['Grande · 24px',24],['Título · 32px',32]];
+const TXT=[['Preto','#111111'],['Roxo','#341539'],['Lilás','#927596'],['Vermelho','#C62828'],['Azul','#1E4FA3'],['Verde','#2E7D32']];
+const HL=[['Amarelo pastel','#FFF3B0'],['Lilás pastel','#E6D5EA'],['Rosa claro','#FAD4E0'],['Verde menta','#D3EEDF'],['Azul claro','#D3E6F8']];
+const Tb=({on,...p})=><button type="button" onMouseDown={e=>e.preventDefault()} {...p} className={`min-w-[36px] h-9 px-2.5 rounded-lg text-sm border ${on?'bg-lilac text-forest border-lilac':'bg-white text-ink border-forest/20 hover:bg-mint'}`}/>;
+function Rich({init,ph,onSave}){
+  const ed=React.useRef(null),rg=React.useRef(null);
+  const[st,setSt]=useState({}),[pop,setPop]=useState(null),[cc,setCc]=useState('#341539'),[hc,setHc]=useState('#FFF3B0'),[ff,setFf]=useState(0),[fs,setFs]=useState(1);
+  useEffect(()=>{ed.current.innerHTML=clean(init)},[]);
+  useEffect(()=>{
+    const f=()=>{const s=window.getSelection();if(!s.rangeCount||!ed.current||!ed.current.contains(s.anchorNode))return;rg.current=s.getRangeAt(0).cloneRange();setSt({b:document.queryCommandState('bold'),i:document.queryCommandState('italic'),u:document.queryCommandState('underline')})};
+    document.addEventListener('selectionchange',f);return()=>document.removeEventListener('selectionchange',f);
+  },[]);
+  const run=fn=>{const e=ed.current;e.focus();const s=window.getSelection();if(rg.current){s.removeAllRanges();s.addRange(rg.current)}document.execCommand('styleWithCSS',false,true);fn();onSave(e.innerHTML)};
+  const cmd=(c,v)=>run(()=>document.execCommand(c,false,v));
+  const size=px=>run(()=>{
+    document.execCommand('fontSize',false,'7');
+    ed.current.querySelectorAll('font[size="7"],span').forEach(n=>{
+      if(n.tagName==='FONT'){const sp=document.createElement('span');sp.style.fontSize=px+'px';while(n.firstChild)sp.appendChild(n.firstChild);n.replaceWith(sp)}
+      else if(/xxx-large/.test(n.style.fontSize))n.style.fontSize=px+'px';
+    });
+  });
+  const sw='w-7 h-7 rounded-full border border-forest/25';
+  const pp='absolute z-30 top-full left-0 mt-2 bg-white border border-forest/15 rounded-2xl shadow-lg p-3 flex flex-wrap items-center gap-2 w-max max-w-[260px]';
+  return(
+  <div>
+    <div className="flex flex-wrap items-center gap-2 p-2 bg-mint rounded-2xl mb-3">
+      <select className={inp+' !py-1.5'} value={ff} onChange={e=>{const i=+e.target.value;setFf(i);cmd('fontName',FONTS[i][1])}}>{FONTS.map((f,i)=><option key={f[0]} value={i}>{f[0]}</option>)}</select>
+      <select className={inp+' !py-1.5'} value={fs} onChange={e=>{const i=+e.target.value;setFs(i);size(SIZES[i][1])}}>{SIZES.map((f,i)=><option key={f[0]} value={i}>{f[0]}</option>)}</select>
+      <Tb on={st.b} title="Negrito" onClick={()=>cmd('bold')}><b>B</b></Tb>
+      <Tb on={st.i} title="Itálico" onClick={()=>cmd('italic')}><i>I</i></Tb>
+      <Tb on={st.u} title="Sublinhado" onClick={()=>cmd('underline')}><u>U</u></Tb>
+      <div className="relative">
+        <Tb on={pop==='c'} title="Cor da fonte" onClick={()=>setPop(pop==='c'?null:'c')}><span className="font-semibold" style={{borderBottom:`3px solid ${cc}`}}>A</span> Cor</Tb>
+        {pop==='c'&&<div className={pp}>
+          {TXT.map(([n,c])=><button key={c} type="button" title={n} className={sw} style={{background:c}} onMouseDown={e=>{e.preventDefault();setCc(c);cmd('foreColor',c);setPop(null)}}/>)}
+          <label className="text-xs text-ink/70 flex items-center gap-2 w-full">Personalizada <input type="color" value={cc} onChange={e=>{setCc(e.target.value);cmd('foreColor',e.target.value)}}/></label>
+        </div>}
+      </div>
+      <div className="relative">
+        <Tb on={pop==='h'} title="Marca-texto" onClick={()=>setPop(pop==='h'?null:'h')}><span className="px-1 rounded" style={{background:hc}}>ab</span> Marca-texto</Tb>
+        {pop==='h'&&<div className={pp}>
+          {HL.map(([n,c])=><button key={c} type="button" title={n} className={sw} style={{background:c}} onMouseDown={e=>{e.preventDefault();setHc(c);cmd('hiliteColor',c);setPop(null)}}/>)}
+          <button type="button" className="text-xs border border-forest/25 rounded-full px-3 py-1 hover:bg-mint" onMouseDown={e=>{e.preventDefault();cmd('hiliteColor','transparent');setPop(null)}}>Sem destaque</button>
+        </div>}
+      </div>
+    </div>
+    <div ref={ed} contentEditable suppressContentEditableWarning data-ph={ph} className="rte bg-white border border-forest/15 rounded-2xl p-6 md:p-8 min-h-[420px] outline-none focus:border-lilac" onInput={()=>onSave(ed.current.innerHTML)} onMouseDown={()=>setPop(null)} onPaste={e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}} onDrop={e=>e.preventDefault()}/>
+  </div>);
+}
+
+function Cadernos({subs}){
+  const[nt,setNt]=useLS('ale:cadh',{});
+  const[leg]=useState(()=>{try{return JSON.parse(localStorage.getItem('ale:cad')||'{}')}catch(e){return{}}});
+  const names=subs.map(s=>s.n);
+  const[s,setS]=useState(names[0]);
+  const cur=names.includes(s)?s:names[0];
+  if(!cur)return <div className={card}><p className="text-sm text-ink/40">Adicione uma matéria na aba Cronograma, em Domínio.</p></div>;
+  return(
+  <div className={card}>
+    <div className="flex flex-wrap gap-2 mb-4">{subs.map(x=><Pill key={x.n} on={x.n===cur} title={x.n} onClick={()=>setS(x.n)}>{x.a||x.n}</Pill>)}</div><h3 className="font-serif text-xl mb-3 leading-snug">{cur}</h3>
+    <Rich key={cur} ph={`Comece a escrever suas anotações de ${cur}…`} init={nt[cur]!==undefined?nt[cur]:esc(leg[cur]||'')} onSave={h=>setNt(a=>({...a,[cur]:h}))}/>
+    <p className="text-xs text-ink/50 mt-2">Salvo automaticamente neste navegador.</p>
+  </div>);
+}
+
+function Biblioteca({subs}){
+  const[L,add,upd,del]=useList('ale:bib');
+  const names=subs.map(s=>s.n);
+  const[t,setT]=useState(''),[s,setS]=useState(''),[u,setU]=useState('');
+  const sub=s||names[0]||'';
+  const ok=x=>/^https?:\/\//i.test(x);
+  return(
+  <div className="space-y-5">
+    <div className={card+' flex flex-wrap gap-2'}>
+      <input className={inp+' flex-1 min-w-[160px]'} placeholder="Título do livro, artigo ou material" value={t} onChange={e=>setT(e.target.value)}/>
+      <Sel v={sub} set={setS} opts={names}/>
+      <input className={inp+' flex-1 min-w-[140px]'} placeholder="Link (opcional)" value={u} onChange={e=>setU(e.target.value)}/>
+      <button className={btn} onClick={()=>{if(!t.trim())return;add({t:t.trim(),s:sub,u:u.trim(),r:false});setT('');setU('')}}>Adicionar material</button>
+    </div>
+    <div className={card}>
+      <p className="text-sm text-ink/60 mb-2">{L.filter(i=>i.r).length} de {L.length} materiais concluídos</p>
+      {L.length?L.map(i=>(
+        <div key={i.id} className="flex items-center gap-3 py-3 border-b border-forest/10 last:border-0">
+          <Chk on={i.r} onClick={()=>upd(i.id,{r:!i.r})}/>
+          <div className="flex-1 min-w-0">
+            <p className={i.r?'line-through text-ink/40':''}>{ok(i.u)?<a href={i.u} target="_blank" rel="noreferrer" className="underline">{i.t}</a>:i.t}</p>
+            <p className="text-xs text-ink/50">{i.s}</p>
+          </div>
+          <Del f={()=>del(i.id)}/>
+        </div>)):<p className="text-sm text-ink/40 py-2">Nenhum material ainda. Adicione o primeiro acima.</p>}
+    </div>
+  </div>);
+}
+
+function App(){
+  const now=useNow();
+  const[tab,setTab]=useState('Cronograma');
+  const[subs,setSubs]=useLS('ale:subs2',SUBJ0);
+  const L=useList('ale:tasks');
+  const[sel,setSel]=useState(ymd(new Date()));
+  const ban=useImg('ale:banner',1600,false),side=useImg('ale:sideimg',700,true);
+  const t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const left=Math.round((START-t0)/864e5);
+  const cd=left>0?`começa em ${left} dia${left===1?'':'s'}`:left===0?'começa hoje':'está em andamento';
+  const TT={
+    Cronograma:['Plano de Estudos',`7º período ${cd} · início em 01/02/2027`],
+    Calendário:['Calendário','Visão mensal de tarefas e provas'],
+    Notas:['Notas','Média por matéria'],
+    Faltas:['Faltas','Controle do limite de 25% de ausência'],
+    Aulas:['Aulas','Sua grade semanal'],
+    Cadernos:['Cadernos','Anotações por matéria'],
+    Biblioteca:['Biblioteca','Livros, artigos e materiais de estudo']};
+  return(
+  <div className="min-h-screen flex flex-col md:flex-row font-sans">
+    <aside className="md:w-72 shrink-0 bg-forest p-4 md:p-5 flex flex-col gap-4">
+      <div className="bg-white rounded-2xl p-4 text-center border-4 border-mint/60">
+        <p className="text-xs text-ink/60">Bem-vinda ao</p>
+        <h1 className="font-serif text-2xl font-semibold text-ink">Painel da Ale</h1>
+        <p className="text-xs text-ink/60">Medicina Veterinária · UNINASSAU</p>
+      </div>
+      <nav className="flex md:flex-col gap-1 overflow-x-auto">{TABS.map(t=>(
+        <button key={t} onClick={()=>setTab(t)} className={`flex items-center gap-3 px-4 py-3 rounded-xl text-left whitespace-nowrap font-medium transition ${tab===t?'bg-lilac text-forest':'text-white/85 hover:bg-white/10'}`}><Ic n={t}/>{t}</button>))}</nav>
+      <div className="hidden md:flex mt-auto flex-col items-center gap-2 pt-8">
+        {side.v?<img src={side.v} alt="" className="w-full max-h-64 object-contain" style={{mixBlendMode:'lighten'}}/>:<Pick img={side} className="cursor-pointer w-full border border-dashed border-white/25 rounded-2xl py-8 text-center text-sm text-white/70 hover:bg-white/10">＋ Adicionar imagem</Pick>}
+        {side.v&&<div className="flex gap-3 text-xs text-white/60"><Pick img={side} className="cursor-pointer hover:text-white underline">Trocar</Pick><button onClick={side.clear} className="hover:text-white underline">Remover</button></div>}
+        {side.err&&<p className="text-xs text-rose-300 text-center">{side.err}</p>}
+      </div>
+    </aside>
+    <div className="flex-1 min-w-0">
+      <header className="relative bg-gradient-to-b from-mint to-cream overflow-hidden">
+        {ban.v&&<><img src={ban.v} alt="" className="absolute inset-0 w-full h-full object-cover object-right"/><div className="absolute inset-0 bg-gradient-to-r from-mint via-mint/80 to-transparent"/></>}
+        <div className="absolute z-20 left-4 bottom-3 flex flex-wrap items-center gap-2 text-xs">
+          <Pick img={ban} className="cursor-pointer bg-white/80 hover:bg-white text-forest rounded-full px-3 py-1.5">📷 {ban.v?'Alterar banner':'Adicionar banner'}</Pick>
+          {ban.v&&<button onClick={ban.clear} className="bg-white/80 hover:bg-white text-forest rounded-full px-3 py-1.5">Remover</button>}
+          {ban.err&&<span className="text-rose-700 bg-white/80 rounded-full px-3 py-1.5">{ban.err}</span>}
+        </div>
+        
+        <div className="relative z-10 flex flex-wrap items-center gap-5 px-6 md:px-10 pt-6 pb-12 min-h-[200px]">
+          <div className="flex-1 min-w-[220px]">
+            <h2 className="font-serif text-2xl md:text-3xl text-ink">Bem-vinda de volta, {NAME}!</h2>
+            <p className="text-ink/70 mt-1">Um passo de cada vez, você chega lá.</p>
+          </div>
+          
+          <div className="bg-white/90 rounded-2xl p-4 text-sm space-y-2 shadow-sm min-w-[230px]">
+            <div className="flex items-center gap-3"><Ic n="Calendário"/>{now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'short'}).replace('.','')}</div>
+            <div className="flex items-center gap-3"><span className="w-5 text-center">♡</span>7º período {cd}</div>
+            <div className="flex items-center gap-3"><Ic n="Faltas"/>{now.toLocaleTimeString('pt-BR')}</div>
+          </div>
+        </div>
+      </header>
+      <main className="max-w-5xl mx-auto px-5 md:px-10 py-8">
+        <span className="inline-block text-xs font-medium text-ink bg-mint rounded-full px-4 py-2 uppercase tracking-wide">Medicina Veterinária · 7º período</span>
+        <h2 className="font-serif text-4xl text-ink mt-4">{TT[tab][0]}</h2>
+        <p className="text-sm text-ink/60 mt-1 mb-6">{TT[tab][1]}</p>
+        {tab==='Cronograma'&&<Cron L={L} subs={subs} setSubs={setSubs} sel={sel} setSel={setSel}/>}
+        {tab==='Calendário'&&<Cal tasks={L[0]} sel={sel} setSel={setSel} go={setTab}/>}
+        {tab==='Notas'&&<Notas subs={subs}/>}
+        {tab==='Faltas'&&<Faltas subs={subs}/>}
+        {tab==='Aulas'&&<Aulas subs={subs}/>}
+        {tab==='Cadernos'&&<Cadernos subs={subs}/>}
+        {tab==='Biblioteca'&&<Biblioteca subs={subs}/>}
+      </main>
+    </div>
+  </div>);
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
